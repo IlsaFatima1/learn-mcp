@@ -61,6 +61,7 @@ async function migrateOne(name, databaseUrl) {
   const client = new Client({ connectionString });
   const files = (await readdir(migrationsDir)).filter((f) => f.endsWith(".sql")).sort((a, b) => a.localeCompare(b));
   try {
+    await client.connect();
     await client.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         name text NOT NULL PRIMARY KEY,
@@ -73,7 +74,7 @@ async function migrateOne(name, databaseUrl) {
         console.log(`[${name}] Skipping already applied migration: ${file}`);
         continue;
       }
-      const sql = await readFile(`${migrationsDir}${file}`, "utf8");
+      const sql = (await readFile(`${migrationsDir}${file}`, "utf8")).replace(/^\uFEFF/, "");
       try {
         await client.query("BEGIN");
         await client.query(sql);

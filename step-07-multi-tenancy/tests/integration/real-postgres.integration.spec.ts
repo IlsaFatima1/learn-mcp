@@ -21,6 +21,30 @@ function fingerprint(connectionString: string): string {
   return crypto.createHash("sha256").update(connectionString).digest("hex").slice(0, 12);
 }
 
+function connectorRole(connectionString: string): string {
+  try {
+    const username = new URL(connectionString).username;
+    return decodeURIComponent(username);
+  } catch {
+    return "";
+  }
+}
+
+/** Least-privilege table access for the connector role (never CREATE, never BYPASSRLS). */
+async function grantConnectorTableAccess(ownerUrl: string, connectorUrl: string) {
+  const role = connectorRole(connectorUrl);
+  if (!role) throw new Error("[safety] Could not determine connector role from connection string.");
+  const client = new Client({ connectionString: ownerUrl });
+  try {
+    await client.connect();
+    const ident = `"${role.replace(/"/g, '""')}"`;
+    await client.query(`GRANT USAGE ON SCHEMA public TO ${ident}`);
+    await client.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${ident}`);
+  } finally {
+    await client.end();
+  }
+}
+
 function redactTarget(connectionString: string): string {
   try {
     const u = new URL(connectionString);
@@ -36,11 +60,12 @@ async function runMigrations(connectionString: string) {
   const files = (await fs.readdir(migrationsDir)).filter((f) => f.endsWith(".sql")).sort();
   const client = new Client({ connectionString });
   try {
+    await client.connect();
     await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (name text primary key, applied_at timestamptz not null default now())`);
     for (const file of files) {
       const applied = await client.query("SELECT 1 FROM schema_migrations WHERE name=$1", [file]);
       if ((applied.rowCount ?? 0) > 0) continue;
-      const sql = await fs.readFile(path.join(migrationsDir, file), "utf8");
+      const sql = (await fs.readFile(path.join(migrationsDir, file), "utf8")).replace(/^\uFEFF/, "");
       await client.query("BEGIN");
       try {
         await client.query(sql);
@@ -57,17 +82,13 @@ async function runMigrations(connectionString: string) {
 }
 
 async function assertDisposableTarget(name: string, connectionString: string) {
-  console.log(`TMPPROBE assertDisposableTarget ${name} start`);
   const client = new Client({ connectionString });
   try {
-    console.log(`TMPPROBE assertDisposableTarget ${name} before connect`);
     await client.connect();
-    console.log(`TMPPROBE assertDisposableTarget ${name} connected`);
     const info = await client.query("SELECT current_database() AS current_database, current_user AS current_user, inet_server_addr()::text AS server_addr");
-    console.log(`TMPPROBE assertDisposableTarget ${name} queried`);
     const row = info.rows[0];
-    const dbName = String(row?.current_database ?? "");
     // Safety guard: refuse obvious non-disposable names. This is not perfect; operators must supply disposable DBs.
+    const dbName = String(row?.current_database ?? "");
     if (!/(test|disposable|integration|tmp|scratch)/i.test(dbName)) {
       throw new Error(
         `[safety] ${name} target database name "${dbName}" does not look disposable. Use a disposable Neon branch/database with test/disposable/integration/tmp/scratch in its name.`,
@@ -75,35 +96,27 @@ async function assertDisposableTarget(name: string, connectionString: string) {
     }
     return { dbName, user: String(row?.current_user ?? "") };
   } finally {
-    console.log(`TMPPROBE assertDisposableTarget ${name} before end`);
     await client.end();
-    console.log(`TMPPROBE assertDisposableTarget ${name} after end`);
   }
 }
 
 async function assertConnectorNoBypassRls(name: string, connectionString: string) {
-  console.log(`TMPPROBE assertConnectorNoBypassRls ${name} start`);
   const client = new Client({ connectionString });
   try {
-    console.log(`TMPPROBE assertConnectorNoBypassRls ${name} before connect`);
     await client.connect();
-    console.log(`TMPPROBE assertConnectorNoBypassRls ${name} connected`);
     const r = await client.query("SELECT rolname, rolbypassrls FROM pg_roles WHERE rolname = current_user");
-    console.log(`TMPPROBE assertConnectorNoBypassRls ${name} queried`);
     const row = r.rows[0];
     if (!row) throw new Error(`[safety] ${name} could not read current_user role.`);
     if (row.rolbypassrls) throw new Error(`[safety] ${name} role has BYPASSRLS; use a least-privilege NOBYPASSRLS connector role.`);
-    console.log(`TMPPROBE assertConnectorNoBypassRls ${name} ok`);
   } finally {
-    console.log(`TMPPROBE assertConnectorNoBypassRls ${name} before end`);
     await client.end();
-    console.log(`TMPPROBE assertConnectorNoBypassRls ${name} after end`);
   }
 }
 
 async function cleanupTestRows(connectionString: string, orgIds: string[]) {
   const client = new Client({ connectionString });
   try {
+    await client.connect();
     await client.query("DELETE FROM order_items WHERE org_id = ANY($1::text[])", [orgIds]);
     await client.query("DELETE FROM orders WHERE org_id = ANY($1::text[])", [orgIds]);
     await client.query("DELETE FROM products WHERE org_id = ANY($1::text[])", [orgIds]);
@@ -120,19 +133,13 @@ describeMaybe("real postgres integration (disposable Neon only)", () => {
   const orgDedicated = "org_int_dedicated";
 
   beforeAll(async () => {
-    console.log("TMPPROBE beforeAll start");
     if (fingerprint(SHARED_URL!) === fingerprint(DEDICATED_URL!)) {
       throw new Error("[safety] Shared and dedicated integration targets must be different disposable databases.");
     }
-    console.log("TMPPROBE fp ok");
-    const a = await assertDisposableTarget("shared", SHARED_URL!);
-    console.log("TMPPROBE shared ok", JSON.stringify(a));
-    const b = await assertDisposableTarget("dedicated", DEDICATED_URL!);
-    console.log("TMPPROBE dedicated ok", JSON.stringify(b));
-    const c = await assertConnectorNoBypassRls("shared connector", CONNECTOR_URL!);
-    console.log("TMPPROBE shared connector ok");
-    const d = await assertConnectorNoBypassRls("dedicated connector", DEDICATED_CONNECTOR_URL!);
-    console.log("TMPPROBE dedicated connector ok");
+    await assertDisposableTarget("shared", SHARED_URL!);
+    await assertDisposableTarget("dedicated", DEDICATED_URL!);
+    await assertConnectorNoBypassRls("shared connector", CONNECTOR_URL!);
+    await assertConnectorNoBypassRls("dedicated connector", DEDICATED_CONNECTOR_URL!);
   });
 
   afterAll(async () => {
@@ -142,8 +149,11 @@ describeMaybe("real postgres integration (disposable Neon only)", () => {
   });
 
   it("runs migrations on shared and dedicated disposable databases", async () => {
+    // Migrations use migration-capable (owner) connections; connectors get least-privilege table grants only.
     await runMigrations(SHARED_URL!);
     await runMigrations(DEDICATED_URL!);
+    await grantConnectorTableAccess(SHARED_URL!, CONNECTOR_URL!);
+    await grantConnectorTableAccess(DEDICATED_URL!, DEDICATED_CONNECTOR_URL!);
     const shared = new Client({ connectionString: SHARED_URL! });
     const dedicated = new Client({ connectionString: DEDICATED_URL! });
     try {

@@ -1,4 +1,4 @@
-﻿-- Step 06: Row-level security for every business table.
+-- Step 06: Row-level security for every business table.
 -- The connector role (used by the Worker) must have NO BYPASSRLS.
 -- Migrations run as the owner role, which may have BYPASSRLS.
 
