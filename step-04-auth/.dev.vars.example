@@ -1,0 +1,7 @@
+# Copy to .dev.vars for local development. Never commit real secrets.
+# Better Auth signs sessions/tokens with this secret.
+BETTER_AUTH_SECRET="replace-with-a-long-random-secret"
+# Public base URL of this Worker (local dev or deployed URL).
+BETTER_AUTH_URL="http://localhost:8787"
+# Canonical MCP resource URL used by OAuth protected-resource metadata.
+MCP_RESOURCE_URL="http://localhost:8787/mcp"

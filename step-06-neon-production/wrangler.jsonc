@@ -1,0 +1,16 @@
+﻿{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "learn-mcp-step-06",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-11-29",
+	// Step 06: bind Hyperdrive for production Neon pooling. Keep query caching off.
+	// "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "<your-hyperdrive-config-id>" }],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "learn-mcp-step-04-auth",
+			"database_id": "1f09fa5d-d0c3-4abc-9c2c-d2a227ee31c0",
+			"migrations_dir": "migrations"
+		}
+	]
+}
