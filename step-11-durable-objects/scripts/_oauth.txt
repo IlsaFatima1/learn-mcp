@@ -1,0 +1,94 @@
+async function oauthFlow(worker, base, { clientId, asMeta, email, password, redirectUri, mcpResource }) {
+  const verifier = b64url(randomBytes(32));
+  const challenge = b64url(sha256(verifier));
+  const state = b64url(randomBytes(16));
+  const authUrl = new URL(asMeta.authorization_endpoint);
+  authUrl.searchParams.set("response_type", "code");
+  authUrl.searchParams.set("client_id", clientId);
+  authUrl.searchParams.set("redirect_uri", redirectUri);
+  authUrl.searchParams.set("scope", "openid profile mcp:read");
+  authUrl.searchParams.set("state", state);
+  authUrl.searchParams.set("code_challenge", challenge);
+  authUrl.searchParams.set("code_challenge_method", "S256");
+  authUrl.searchParams.set("resource", mcpResource);
+  const jar = new Jar();
+  let res = await worker.fetch(authUrl.pathname + authUrl.search, { method: "GET", headers: { accept: "application/json,text/html" }, redirect: "manual" });
+  jar.addFrom(res); let body = await j(res); let loc = getLocationFromResponse(res, body);
+  if (!loc) return { pass: false, reason: "authorize did not redirect", status: res.status };
+  let current = new URL(loc, base); let hops = 0; let code = null;
+  while (hops < 15 && !code) {
+    hops++;
+    if (current.pathname === "/callback" && current.searchParams.get("code")) { code = current.searchParams.get("code"); break; }
+    if (current.pathname === "/sign-in") {
+      const oauthQuery = current.searchParams.get("oauth_query") || current.search.slice(1);
+      const page = await worker.fetch(current.pathname + current.search, { method: "GET", headers: { cookie: jar.header(), accept: "text/html" }, redirect: "manual" });
+      jar.addFrom(page); const pageHtml = await page.text().catch(() => "");
+      const m = pageHtml.match(/name="oauth_query"\s+value="([^"]+)"/);
+      const finalOAuthQuery = m ? m[1].replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">") : oauthQuery;
+      const signInRes = await worker.fetch("/sign-in", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", cookie: jar.header(), origin: base, accept: "text/html,application/json" }, body: formEncode({ email, password, oauth_query: finalOAuthQuery }), redirect: "manual" });
+      jar.addFrom(signInRes); const signInBody = await j(signInRes); const signInLoc = getLocationFromResponse(signInRes, signInBody);
+      if (!signInLoc) return { pass: false, reason: "sign-in did not redirect", status: signInRes.status };
+      current = new URL(signInLoc, base); continue;
+    }
+    if (current.pathname === "/consent") {
+      const consentPage = await worker.fetch(current.pathname + current.search, { method: "GET", headers: { cookie: jar.header(), accept: "text/html" }, redirect: "manual" });
+      jar.addFrom(consentPage); const html = await consentPage.text();
+      const m = html.match(/name="oauth_query"\s+value="([^"]+)"/);
+      const oauthQuery = m ? m[1].replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">") : (current.searchParams.get("oauth_query") || "");
+      const scopeMatches = [...html.matchAll(/name="scope"\s+value="([^"]+)"/g)].map((x) => x[1]);
+      const scopes = scopeMatches.length ? scopeMatches : ["openid", "profile", "mcp:read"];
+      const form = new URLSearchParams(); form.set("oauth_query", oauthQuery); form.set("accept", "true"); form.set("scope", scopes.join(" "));
+      const consentRes = await worker.fetch("/consent", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", cookie: jar.header(), origin: base, accept: "text/html,application/json" }, body: form.toString(), redirect: "manual" });
+      jar.addFrom(consentRes); const consentBody = await j(consentRes); const consentLoc = getLocationFromResponse(consentRes, consentBody);
+      if (!consentLoc) return { pass: false, reason: "consent did not redirect", status: consentRes.status };
+      current = new URL(consentLoc, base); continue;
+    }
+    const nextRes = await worker.fetch(current.pathname + current.search, { method: "GET", headers: { cookie: jar.header(), accept: "application/json,text/html" }, redirect: "manual" });
+    jar.addFrom(nextRes); const nextBody = await j(nextRes); const nextLoc = getLocationFromResponse(nextRes, nextBody);
+    if (!nextLoc) return { pass: false, reason: "flow stuck", status: nextRes.status, path: current.pathname };
+    current = new URL(nextLoc, base);
+  }
+  if (!code) return { pass: false, reason: "no code after flow" };
+  const returnedState = new URL(current.toString()).searchParams.get("state");
+  if (returnedState !== state) return { pass: false, reason: "state mismatch" };
+  const tokenRes = await worker.fetch(asMeta.token_endpoint.replace(base, ""), { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectUri, client_id: clientId, code_verifier: verifier, resource: mcpResource }).toString() });
+  const tokenBody = await j(tokenRes);
+  return { pass: tokenRes.status === 200 && !!tokenBody.access_token, status: tokenRes.status, hasAccessToken: !!tokenBody.access_token, tokenType: tokenBody.token_type, scope: tokenBody.scope, accessToken: tokenBody.access_token };
+}
+
+// Phase 1: start worker, create users
+let { worker, base } = await startWorker(8791);
+let users = {};
+const ts = Date.now();
+const password = `T${ts}x!Aa1`; // local-only, never printed
+try {
+  const unauth = await rpcFetch(worker, "", "initialize", { protocolVersion: "2026-07-28", capabilities: {}, clientInfo: { name: "e2e", version: "1" }, _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}, "io.modelcontextprotocol/clientInfo": { name: "e2e", version: "1" } } }, 1);
+  ok("unauthenticated rejected", unauth.status === 401, { status: unauth.status });
+  const bad = await rpcFetch(worker, "invalid-token-value", "initialize", { protocolVersion: "2026-07-28", capabilities: {}, clientInfo: { name: "e2e", version: "1" }, _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}, "io.modelcontextprotocol/clientInfo": { name: "e2e", version: "1" } } }, 1);
+  ok("invalid token rejected", bad.status === 401 || bad.status === 403, { status: bad.status });
+
+  const pr = await worker.fetch("/.well-known/oauth-protected-resource"); const prb = await j(pr);
+  ok("protected resource metadata", pr.status === 200 && !!prb.resource, { status: pr.status, resource: prb.resource, authorization_servers: prb.authorization_servers });
+  let asb = null, asStatus = 0, asPath = null;
+  for (const p of ["/.well-known/oauth-authorization-server", "/.well-known/openid-configuration", "/api/auth/.well-known/oauth-authorization-server", "/api/auth/.well-known/openid-configuration"]) {
+    const r = await worker.fetch(p); const b = await j(r);
+    if (r.status === 200 && (b.authorization_endpoint || b.token_endpoint)) { asb = b; asStatus = r.status; asPath = p; break; }
+  }
+  ok("auth server metadata", !!asb && !!asb.authorization_endpoint && !!asb.token_endpoint, { status: asStatus, path: asPath, hasAuth: !!asb?.authorization_endpoint, hasToken: !!asb?.token_endpoint, hasRegistration: !!asb?.registration_endpoint, hasJwks: !!asb?.jwks_uri });
+
+  users = {
+    adminA: { email: `admina-${ts}@example.test`, name: "Admin A" },
+    memberA: { email: `membera-${ts}@example.test`, name: "Member A" },
+    adminB: { email: `adminb-${ts}@example.test`, name: "Admin B" },
+  };
+  for (const [key, u] of Object.entries(users)) {
+    const r = await signUp(worker, base, u.email, password, u.name);
+    users[key].userId = r.userId; users[key].ok = r.ok;
+    ok(`signup ${key} (local D1 only)`, r.ok, { status: r.status, hasUserId: !!r.userId });
+  }
+} finally {
+  await worker.stop();
+  await new Promise(r => setTimeout(r, 1500));
+}
+
+// Fix m

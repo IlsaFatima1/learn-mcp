@@ -1,0 +1,57 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "learn-mcp-step-11",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-11-29",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	// Step 08: shared Hyperdrive for shared-tier tenants; dedicated tenants route through an explicitly allowed binding.
+	// Step 08: Workers AI binding for bge-m3 embeddings.
+	"ai": {
+		"binding": "AI"
+	},
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "USER_STATE",
+				"class_name": "UserState"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": [
+				"UserState"
+			]
+		}
+	],
+	"hyperdrive": [
+		{
+			"binding": "HYPERDRIVE",
+			"id": "53a2d3394c534da7915301bee3685c0f"
+		},
+		{
+			"binding": "TENANT_DB_DEDICATED_A",
+			"id": "2255517fd3b1476c9b8de63662fb64f9"
+		}
+	],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "learn-mcp-step-04-auth",
+			"database_id": "1f09fa5d-d0c3-4abc-9c2c-d2a227ee31c0",
+			"migrations_dir": "migrations"
+		}
+	],
+	"kv_namespaces": [
+		{
+			"binding": "SETTINGS_KV",
+			"id": "f02f514c798f4039a80db9dad75af38e"
+		}
+	],
+	"vars": {
+		"TENANT_DB_BINDINGS": "HYPERDRIVE,TENANT_DB_DEDICATED_A"
+	}
+}

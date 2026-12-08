@@ -1,0 +1,21 @@
+﻿# Copy to .dev.vars for local development. Never commit real secrets.
+# Better Auth signs sessions/tokens with this secret.
+BETTER_AUTH_SECRET="replace-with-a-long-random-secret"
+# Public base URL of this Worker (local dev or deployed URL).
+BETTER_AUTH_URL="http://localhost:8787"
+# Canonical MCP resource URL used by OAuth protected-resource metadata.
+MCP_RESOURCE_URL="http://localhost:8787/mcp"
+# Neon pooled app connection for shared-tier tenants. Never commit a real connection string.
+DATABASE_URL="postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require"
+# Optional direct migration connection. Prefer DATABASE_URL_UNPOOLED for schema migrations.
+DATABASE_URL_DIRECT="postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require"
+DATABASE_URL_UNPOOLED="postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require"
+# Optional: JSON array of dedicated tenant databases for migration script.
+# TENANT_DATABASE_URLS='[{"name":"enterprise-a","url":"postgresql://USER:PASSWORD@HOST/DB?sslmode=require"}]'
+# Seed target organization id from Better Auth organization table. No organization id is assumed.
+ORG_ID="replace-with-your-better-auth-organization-id"
+
+# Step 08: semantic search. Workers AI binding "AI" + @cf/baai/bge-m3 (1024 dims) is configured in wrangler.jsonc.
+# CI/local without network: EMBEDDINGS_PROVIDER="test" (deterministic test embedder; no paid AI calls). Real model uses "ai".
+EMBEDDINGS_PROVIDER="test"
+# Optional tuning. RETRIEVAL_THRESHOLD="0.3"

@@ -119,6 +119,16 @@ Set an alarm in UserState that clears a draft left untouched for 24 hours. Expla
 Deploy, then give me prompts to try in Claude and ChatGPT that build a draft order over several messages, submit it, and trigger the rate limit. Show me where to see the Durable Object in the Cloudflare dashboard.
 ```
 
+## Implementation notes
+
+- **Worker / binding:** learn-mcp-step-11 (wrangler.jsonc) with Durable Object binding USER_STATE -> UserState and migration 1 (
+ew_sqlite_classes).
+- **DO identity:** org:<orgId>:user:<userId>:state via 	enantObjectName(tenant, "state") from verified auth/tenant context only. No tool accepts org/user/object IDs.
+- **Draft lifecycle:** dd_to_draft/iew_draft/clear_draft/submit_draft tools use the per-user DO. submit_draft reserves a stable draft/order id, persists via existing tenant-scoped createOrder() in Neon, then clears draft only after success.
+- **Idempotency:** stable order id ord-; createOrder() accepts optional order_id and is idempotent (ON CONFLICT / existing-row return) so a lost response after Neon save does not duplicate orders.
+- **Rate limit:** exact 20 write calls per user per rolling 60s, atomic in DO storage transaction. Rejected writes return RATE_LIMITED with retry/reset info and do not execute the write.
+- **Alarm cleanup:** alarm set to updatedAt + 24h on draft mutation; alarm clears only stale drafts (never Neon orders). After alarm/clear, no draft/alarm remains and the DO may be evicted from memory; storage is durable.
+- **Regressions preserved:** existing Step 10 auth/tenant/skills/MCP Apps/business tools remain; Step 10 and earlier steps unchanged.
 ## Testing targets
 
 - claude.ai and Claude Desktop (primary)

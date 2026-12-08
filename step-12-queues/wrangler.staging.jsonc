@@ -1,0 +1,90 @@
+// STEP 12 STAGING WORKER — TEMPLATE, NOT DEPLOYABLE YET.
+//
+// Every "<STAGING_...>" placeholder must be replaced with the real resource id
+// after the resource is created and verified (see NOTES.md appendix A8/A11).
+// The isolation guard (scripts/check-staging-config.ps1) refuses to pass while a
+// placeholder remains. Note that a dry run still prints these bindings, so run the
+// guard before the dry run, and never deploy with a placeholder in the file.
+//
+// This file must never reference a production queue, DLQ, D1, KV or Hyperdrive.
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "learn-mcp-step-12-staging",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-07",
+	"compatibility_flags": ["nodejs_compat"],
+	"ai": {
+		"binding": "AI"
+	},
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "USER_STATE",
+				"class_name": "UserState"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": ["UserState"]
+		}
+	],
+	"triggers": {
+		"crons": ["*/10 * * * *"]
+	},
+	"queues": {
+		"producers": [
+			{
+				"binding": "ORDER_IMPORTS",
+				"queue": "learn-mcp-step-12-staging-imports"
+			}
+		],
+		"consumers": [
+			{
+				"queue": "learn-mcp-step-12-staging-imports",
+				"max_batch_size": 10,
+				"max_batch_timeout": 30,
+				"max_retries": 3,
+				"retry_delay": 30,
+				"dead_letter_queue": "learn-mcp-step-12-staging-imports-dlq",
+				"max_concurrency": 4
+			},
+			{
+				"queue": "learn-mcp-step-12-staging-imports-dlq",
+				"max_batch_size": 10,
+				"max_batch_timeout": 30,
+				"max_retries": 3,
+				"retry_delay": 60,
+				"max_concurrency": 2
+			}
+		]
+	},
+	"hyperdrive": [
+		{
+			"binding": "HYPERDRIVE",
+			"id": "344b25312ba943dda680ef3c67590423"
+		}
+	],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "learn-mcp-step-12-staging-auth",
+			"database_id": "be14666a-9346-4ee9-9172-b4bba3e0ff36",
+			"migrations_dir": "migrations"
+		}
+	],
+	"kv_namespaces": [
+		{
+			"binding": "SETTINGS_KV",
+			"id": "fe5662cba37b453b8cc92e9ca11d3c77"
+		}
+	],
+	"vars": {
+		"TENANT_DB_BINDINGS": "HYPERDRIVE",
+		"WORKER_NAME": "learn-mcp-step-12-staging",
+		"HYPERDRIVE_ID": "344b25312ba943dda680ef3c67590423",
+		"IMPORT_DLQ_QUEUE": "learn-mcp-step-12-staging-imports-dlq",
+		"IMPORT_TEST_MODE": "0"
+	}
+}
