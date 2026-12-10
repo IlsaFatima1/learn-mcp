@@ -1,0 +1,13 @@
+# Step 13 — environment variables (names only, never values)
+#
+# Copy to .dev.vars for local work. .dev.vars is git-ignored.
+BETTER_AUTH_SECRET=<generate-a-random-32-byte-secret>
+BETTER_AUTH_URL=http://localhost:8787
+MCP_RESOURCE_URL=http://localhost:8787/mcp
+
+# Optional locally: a direct Postgres URL for the step-13 Neon branch.
+# In production the Worker reads Hyperdrive (binding HYPERDRIVE) instead.
+DATABASE_URL=postgresql://<user>:<password>@<host>/<database>?sslmode=require
+
+# Optional: comma-separated allow-list of dedicated-tenant Hyperdrive bindings.
+TENANT_DB_BINDINGS=HYPERDRIVE,TENANT_DB_DEDICATED_A

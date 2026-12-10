@@ -1,0 +1,22 @@
+# Step 15 — environment variables (names only, never values)
+#
+# Copy to .dev.vars for local work. .dev.vars is git-ignored.
+BETTER_AUTH_SECRET=<generate-a-random-32-byte-secret>
+BETTER_AUTH_URL=http://localhost:8787
+MCP_RESOURCE_URL=http://localhost:8787/mcp
+
+# The Step 15 Neon branch. Use the step15_app role (LOGIN, NOBYPASSRLS). The old
+# step15_connector role was deleted: it was a neon_superuser member and bypassed RLS.
+# In production the Worker reads Hyperdrive (binding HYPERDRIVE) when one exists,
+# and falls back to the DATABASE_URL secret (Step 15 has no Hyperdrive, see NOTES.md).
+DATABASE_URL=postgresql://step15_app:<password>@<host>/<database>?sslmode=require
+
+# For migrations only, pass the owner URL as an environment variable, not here:
+#   DATABASE_URL_DIRECT=... node scripts/migrate.mjs
+
+# Optional: comma-separated allow-list of dedicated-tenant Hyperdrive bindings.
+TENANT_DB_BINDINGS=HYPERDRIVE,TENANT_DB_DEDICATED_A
+
+# Optional: real-Postgres integration test URLs (owner role + NOBYPASSRLS app role).
+# STEP15_TEST_DATABASE_URL=postgresql://<owner>:<password>@<host>/<database>?sslmode=require
+# STEP15_TEST_CONNECTOR_URL=postgresql://<app-role>:<password>@<host>/<database>?sslmode=require

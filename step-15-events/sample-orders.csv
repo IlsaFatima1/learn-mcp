@@ -1,0 +1,13 @@
+order_number,customer_id,product_id,quantity,order_date,order_status
+DEMO-IMPORT-0001,demo-cust-01,demo-prod-tshirt,2,2026-12-01,paid
+DEMO-IMPORT-0002,demo-cust-02,demo-prod-headphones,1,2026-12-01,shipped
+DEMO-IMPORT-0003,demo-cust-03,demo-prod-mug,4,2026-12-02,delivered
+DEMO-IMPORT-0004,demo-cust-01,demo-prod-lamp,1,2026-12-02,paid
+BAD-ROW-1,demo-cust-01,demo-prod-tshirt,0,2026-12-03,paid
+BAD-ROW-2,demo-cust-01,demo-prod-tshirt,1,2026-02-30,paid
+BAD-ROW-3,demo-cust-01,demo-prod-tshirt,1,2026-12-03,pending
+BAD-ROW-4,demo-cust-01,demo-prod-tshirt,1
+DEMO-IMPORT-0001,demo-cust-02,demo-prod-mug,1,2026-12-04,paid
+BAD-ROW-5,,demo-prod-mug,1,2026-12-04,paid
+BAD-ROW-6,demo-cust-01,no-such-product,1,2026-12-04,paid
+BAD-ROW-7,demo-cust-01,demo-prod-mug,1,,paid

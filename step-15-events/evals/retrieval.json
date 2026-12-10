@@ -1,0 +1,108 @@
+{
+    "description":  "Fixed retrieval question set. 12 questions, six per company. Five the policies answer (expect document + line in top three) and one off-topic (expect abstain). Runs in CI with the deterministic test embedder; run with the real bge-m3 model for the measured run.",
+    "threshold":  0.2,
+    "questions":  [
+                      {
+                          "id":  "a-disc-1",
+                          "orgId":  "org-stockroom-a",
+                          "query":  "maximum discount new customer first order percent",
+                          "expect":  {
+                                         "documentId":  "discounts",
+                                         "line":  1
+                                     }
+                      },
+                      {
+                          "id":  "a-disc-2",
+                          "orgId":  "org-stockroom-a",
+                          "query":  "manager approval required discount above percent",
+                          "expect":  {
+                                         "documentId":  "discounts",
+                                         "line":  4
+                                     }
+                      },
+                      {
+                          "id":  "a-ret-1",
+                          "orgId":  "org-stockroom-a",
+                          "query":  "return unopened items days delivery full refund",
+                          "expect":  {
+                                         "documentId":  "returns",
+                                         "line":  1
+                                     }
+                      },
+                      {
+                          "id":  "a-ret-2",
+                          "orgId":  "org-stockroom-a",
+                          "query":  "cold-chain vaccines cannot be returned once opened",
+                          "expect":  {
+                                         "documentId":  "returns",
+                                         "line":  3
+                                     }
+                      },
+                      {
+                          "id":  "a-credit-1",
+                          "orgId":  "org-stockroom-a",
+                          "query":  "standard credit terms net days from invoice",
+                          "expect":  {
+                                         "documentId":  "credit-terms",
+                                         "line":  1
+                                     }
+                      },
+                      {
+                          "id":  "a-abstain",
+                          "orgId":  "org-stockroom-a",
+                          "query":  "can we schedule a friday catering delivery for a wedding reception",
+                          "expect":  "abstain"
+                      },
+                      {
+                          "id":  "b-disc-1",
+                          "orgId":  "org-stockroom-b",
+                          "query":  "maximum discount new customer first order percent",
+                          "expect":  {
+                                         "documentId":  "discounts",
+                                         "line":  1
+                                     }
+                      },
+                      {
+                          "id":  "b-disc-2",
+                          "orgId":  "org-stockroom-b",
+                          "query":  "manager approval required discount above percent",
+                          "expect":  {
+                                         "documentId":  "discounts",
+                                         "line":  4
+                                     }
+                      },
+                      {
+                          "id":  "b-ret-1",
+                          "orgId":  "org-stockroom-b",
+                          "query":  "return unopened items days delivery full refund",
+                          "expect":  {
+                                         "documentId":  "returns",
+                                         "line":  1
+                                     }
+                      },
+                      {
+                          "id":  "b-ret-2",
+                          "orgId":  "org-stockroom-b",
+                          "query":  "opened defective items return days",
+                          "expect":  {
+                                         "documentId":  "returns",
+                                         "line":  2
+                                     }
+                      },
+                      {
+                          "id":  "b-credit-1",
+                          "orgId":  "org-stockroom-b",
+                          "query":  "standard credit terms net days from invoice",
+                          "expect":  {
+                                         "documentId":  "credit-terms",
+                                         "line":  1
+                                     }
+                      },
+                      {
+                          "id":  "b-abstain",
+                          "orgId":  "org-stockroom-b",
+                          "query":  "what helmet color are delivery drivers required to wear",
+                          "expect":  "abstain"
+                      }
+                  ]
+}

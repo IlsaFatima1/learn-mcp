@@ -1,0 +1,48 @@
+{
+    "name": "learn-mcp-step-14",
+    "version": "1.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "postinstall": "node scripts/patch-deps.mjs",
+        "dev": "wrangler dev --compatibility-date 2026-11-27",
+        "test": "vitest run",
+        "typecheck": "wrangler types && tsc",
+        "deploy": "npm run build:widgets && wrangler deploy",
+        "migrate": "node scripts/migrate.mjs",
+        "migrate:tenants": "node scripts/migrate.mjs",
+        "seed": "node scripts/seed.mjs",
+        "test:integration": "vitest run --config vitest.integration.config.ts",
+        "embed": "node scripts/embed.mjs",
+        "eval:retrieval": "vitest run test/retrieval-eval.spec.ts",
+        "eval:retrieval:real": "node scripts/eval-retrieval-real.mjs",
+        "build:widgets": "node scripts/build-widgets.mjs",
+        "pretest": "npm run build:widgets",
+        "pretypecheck": "npm run build:widgets"
+    },
+    "dependencies": {
+        "@better-auth/cimd": "^1.7.29",
+        "@better-auth/mcp": "^1.7.29",
+        "@modelcontextprotocol/client": "2.4.0",
+        "@modelcontextprotocol/ext-apps": "^2.0.4",
+        "@modelcontextprotocol/server": "2.4.0",
+        "agents": "0.34.1",
+        "better-auth": "^1.7.29",
+        "kysely": "^0.29.9",
+        "kysely-d1": "^0.4.0",
+        "pg": "^8.16.3",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+        "zod": "4.6.6"
+    },
+    "devDependencies": {
+        "@cloudflare/vitest-plugin": "1.10.1",
+        "@types/node": "26.6.11",
+        "@types/pg": "^8.15.0",
+        "better-sqlite3": "^13.2.0",
+        "esbuild": "^0.25.4",
+        "typescript": "7.0.2",
+        "vitest": "5.1.2",
+        "wrangler": "4.169.1"
+    }
+}

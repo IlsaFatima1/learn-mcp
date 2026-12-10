@@ -1,0 +1,92 @@
+﻿{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "learn-mcp-step-16",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-10",
+	// Node.js compatibility is on by default from 2026-08-04, so no flag is added.
+	"ai": {
+		"binding": "AI"
+	},
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "USER_STATE",
+				"class_name": "UserState"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": [
+				"UserState"
+			]
+		}
+	],
+	// One durable Workflow class bound inside this Worker (the same one that serves /mcp).
+	// Instance ids are the tenant-scoped report ids, so a run id is never guessable across companies.
+	"workflows": [
+		{
+			"name": "learn-mcp-step-16-sales-report",
+			"binding": "SALES_REPORT_WORKFLOW",
+			"class_name": "SalesReportWorkflow"
+		}
+	],
+	"triggers": {
+		"crons": ["*/10 * * * *"]
+	},
+	"queues": {
+		"producers": [
+			{
+				"binding": "ORDER_IMPORTS",
+				"queue": "learn-mcp-step-16-order-imports"
+			}
+		],
+		"consumers": [
+			{
+				"queue": "learn-mcp-step-16-order-imports",
+				"max_batch_size": 10,
+				"max_batch_timeout": 30,
+				"max_retries": 3,
+				"retry_delay": 30,
+				"dead_letter_queue": "learn-mcp-step-16-order-imports-dlq",
+				"max_concurrency": 4
+			},
+			{
+				"queue": "learn-mcp-step-16-order-imports-dlq",
+				"max_batch_size": 10,
+				"max_batch_timeout": 30,
+				"max_retries": 3,
+				"retry_delay": 60,
+				"max_concurrency": 2
+			}
+		]
+	},
+	"hyperdrive": [
+		{
+			"binding": "HYPERDRIVE",
+			"id": "234da139500748518c019c25d6e3c320"
+		}
+	],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "learn-mcp-step-04-auth",
+			"database_id": "1f09fa5d-d0c3-4abc-9c2c-d2a227ee31c0",
+			"migrations_dir": "migrations"
+		}
+	],
+	"kv_namespaces": [
+		{
+			"binding": "SETTINGS_KV",
+			"id": "f8819f7a5aa34b60b9819ed25db4321c"
+		}
+	],
+	"vars": {
+		// No dedicated-tier tenant exists, so only this Worker's own Hyperdrive is allowlisted.
+		// Add another explicitly-named binding (never another step's) before marking a tenant dedicated.
+		"TENANT_DB_BINDINGS": "HYPERDRIVE",
+		// Days to keep audit_log rows before the opportunistic purge deletes them.
+		"AUDIT_RETENTION_DAYS": "90"
+	}
+}

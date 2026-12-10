@@ -1,0 +1,132 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "learn-mcp-step-15",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-09",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	// Step 08: shared Hyperdrive for shared-tier tenants; dedicated tenants route through an explicitly allowed binding.
+	// Step 15 has no Hyperdrive of its own (account limit, see NOTES.md). The Worker
+	// connects with the DATABASE_URL secret as the step15_app role (NOBYPASSRLS).
+	// Do not repoint this at another step's Neon branch.
+	"ai": {
+		"binding": "AI"
+	},
+	// Keep live request logs and exceptions so a failing MCP call can be traced
+	// after the fact instead of only through a live `wrangler tail` session.
+	"observability": {
+		"enabled": true
+	},
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "USER_STATE",
+				"class_name": "UserState"
+			},
+			{
+				// Step 15: one Events hub per company (`org:<orgId>:events`).
+				"name": "EVENT_HUB",
+				"class_name": "EventHub"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": [
+				"UserState"
+			]
+		},
+		{
+			"tag": "v2",
+			"new_sqlite_classes": [
+				"EventHub"
+			]
+		}
+	],
+	// Step 13: one durable Workflow class bound inside this Worker (the same one that serves /mcp).
+	"workflows": [
+		{
+			"name": "learn-mcp-step-15-sales-report",
+			"binding": "SALES_REPORT_WORKFLOW",
+			"class_name": "SalesReportWorkflow"
+		}
+	],
+	"triggers": {
+		// Every 10 minutes: import recovery, plus Step 15 outbox recovery.
+		"crons": ["*/10 * * * *"]
+	},
+	"queues": {
+		"producers": [
+			{
+				"binding": "ORDER_IMPORTS",
+				"queue": "learn-mcp-step-15-order-imports"
+			},
+			{
+				// Step 15: carries only (orgId, eventId).
+				"binding": "EVENT_DELIVERY",
+				"queue": "learn-mcp-step-15-events"
+			}
+		],
+		"consumers": [
+			{
+				"queue": "learn-mcp-step-15-order-imports",
+				"max_batch_size": 10,
+				"max_batch_timeout": 30,
+				"max_retries": 3,
+				"retry_delay": 30,
+				"dead_letter_queue": "learn-mcp-step-15-order-imports-dlq",
+				"max_concurrency": 4
+			},
+			{
+				"queue": "learn-mcp-step-15-order-imports-dlq",
+				"max_batch_size": 10,
+				"max_batch_timeout": 30,
+				"max_retries": 3,
+				"retry_delay": 60,
+				"max_concurrency": 2
+			},
+			{
+				"queue": "learn-mcp-step-15-events",
+				"max_batch_size": 10,
+				"max_batch_timeout": 15,
+				"max_retries": 3,
+				"retry_delay": 30,
+				"dead_letter_queue": "learn-mcp-step-15-events-dlq",
+				"max_concurrency": 4
+			},
+			{
+				"queue": "learn-mcp-step-15-events-dlq",
+				"max_batch_size": 10,
+				"max_batch_timeout": 30,
+				"max_retries": 2,
+				"retry_delay": 60,
+				"max_concurrency": 2
+			}
+		]
+	},
+	// Step 15 Hyperdrive is BLOCKED: this Cloudflare account already holds the
+	// maximum of 10 Hyperdrive configs (API error 2019). Creating one would need a
+	// plan change or deleting an earlier step's config, so this Worker connects
+	// directly with the DATABASE_URL secret instead (src/db.ts already falls back
+	// to it). See NOTES.md. Restore a `hyperdrive` block here once a slot is free.
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "learn-mcp-step-04-auth",
+			"database_id": "1f09fa5d-d0c3-4abc-9c2c-d2a227ee31c0",
+			"migrations_dir": "migrations"
+		}
+	],
+	"kv_namespaces": [
+		{
+			"binding": "SETTINGS_KV",
+			"id": "1c7eedbaae8241359f364e3ae8f81bf7"
+		}
+	],
+	"vars": {
+		// Step 15: only the Step 15 Hyperdrive is allowlisted for dedicated tenants.
+		"TENANT_DB_BINDINGS": "HYPERDRIVE"
+	}
+}
